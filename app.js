@@ -58,6 +58,7 @@ async function mostrar() {
     await pagos.iniciar(sb, intentar, avisar, $("#admin"), true);
     const meta = await import("./meta.js");
     if (!$("#admin details")) await meta.editorEscuelas(sb, intentar, avisar, $("#admin"));
+    await (await import("./resultados.js")).iniciar(sb, intentar, $("#admin"));
     (await import("./secciones.js")).crear($("#admin"));
   }
 }
