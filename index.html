@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preparación IPN / UNAM</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <p id="aviso" role="status" hidden></p>
+  <section id="login" class="card angosto" hidden>
+    <h1>Prepárate para tu examen</h1>
+    <form id="fLogin">
+      <label>Usuario<input name="usuario" autocomplete="username" autocapitalize="none" required></label>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+      <button>Entrar</button>
+    </form>
+  </section>
+  <section id="app" hidden>
+    <header><h1 id="saludo"></h1><button id="salir" class="sec">Cerrar sesión</button></header>
+    <p id="pronto" class="card" hidden>Tus exámenes y pagos aparecerán aquí próximamente.</p>
+    <div id="admin" hidden>
+      <form id="fAlumno" class="card angosto">
+        <h2>Nuevo alumno</h2>
+        <label>Nombre completo<input name="nombre" required></label>
+        <label>Usuario<input name="usuario" autocapitalize="none" pattern="[a-z0-9._\-]{3,30}" title="3 a 30 minúsculas, números, punto o guion" required></label>
+        <label>Contraseña (mínimo 8)<input name="password" minlength="8" required></label>
+        <button class="ok">Crear alumno</button>
+      </form>
+      <div class="card"><h2>Alumnos</h2><div class="tabla"><table><tbody id="lista"></tbody></table></div></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
