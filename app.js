@@ -45,6 +45,8 @@ async function mostrar() {
   if (!admin) {
     const alumno = await import("./alumno.js");
     await alumno.iniciar(sb, intentar, avisar, $("#app"));
+    const pagos = await import("./pagos.js");
+    await pagos.iniciar(sb, intentar, avisar, $("#app"), false);
   }
   if (admin) {
     await listar();
@@ -52,6 +54,8 @@ async function mostrar() {
     await banco.iniciar(sb, intentar, avisar, $("#admin"));
     const examenes = await import("./examenes.js");
     await examenes.iniciar(sb, intentar, avisar, $("#admin"));
+    const pagos = await import("./pagos.js");
+    await pagos.iniciar(sb, intentar, avisar, $("#admin"), true);
   }
 }
 
