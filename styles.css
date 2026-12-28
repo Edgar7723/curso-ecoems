@@ -27,3 +27,8 @@ fieldset{border:1px solid var(--line);border-radius:16px;margin:0 0 14px;min-wid
 dialog{max-width:95vw;border:1px solid var(--line);border-radius:16px;background:var(--bg)}dialog img{max-width:100%;max-height:85vh}
 .enunciado{white-space:pre-wrap;overflow-wrap:anywhere}
 article button,section>.card button{margin:0 8px 8px 0}
+.respuesta{display:block;width:100%;text-align:left;margin-bottom:10px;white-space:pre-wrap}
+.card button{margin:0 8px 8px 0}
+.lectura{max-height:45vh;overflow:auto;line-height:1.7}summary{min-height:44px;cursor:pointer}
+@media(min-width:800px){.columnas{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.lectura{max-height:75vh}}
+progress{width:100%;accent-color:var(--glow)}.debil{color:var(--bad)}.bien{color:var(--ok)}
