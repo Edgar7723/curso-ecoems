@@ -54,13 +54,11 @@ async function vistaAdmin(elegido = "") {
     const mios = pagos.filter((p) => p.alumno_id === alumno.value);
     if (!alumno.value) return detalle.replaceChildren();
     if (!mios.length) {
-      const plan = el("select", {}, ...[[1, "Pago único: $1,800"], [3, "3 pagos: $2,000"], [4, "4 pagos: $2,000"]]
+      const plan = el("select", {}, ...[[1, "Pago único: $1,600"], [3, "3 pagos: $2,000"], [4, "4 pagos: $2,000"]]
         .map(([v, t]) => el("option", { value: v, textContent: t })));
-      const apartado = el("input", { type: "checkbox" });
       return detalle.replaceChildren(campo("Plan", plan),
-        el("label", { className: "marca" }, apartado, "Dio apartado de $300"),
         boton("Asignar plan", "ok", async () => {
-          await pedir(sb.rpc("crear_plan", { p_alumno: alumno.value, p_pagos: Number(plan.value), p_apartado: apartado.checked }));
+          await pedir(sb.rpc("crear_plan", { p_alumno: alumno.value, p_pagos: Number(plan.value) }));
           await vistaAdmin(alumno.value);
           avisar("Plan asignado.");
         }));
