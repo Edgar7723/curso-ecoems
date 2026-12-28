@@ -46,6 +46,8 @@ async function mostrar() {
     await listar();
     const banco = await import("./banco.js");
     await banco.iniciar(sb, intentar, avisar, $("#admin"));
+    const examenes = await import("./examenes.js");
+    await examenes.iniciar(sb, intentar, avisar, $("#admin"));
   }
 }
 
