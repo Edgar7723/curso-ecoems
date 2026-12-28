@@ -1,3 +1,5 @@
+import { panel, distancia } from "./meta.js";
+
 let sb, intentar, avisar, raiz, reloj;
 
 const el = (tag, props = {}, ...hijos) => {
@@ -28,6 +30,10 @@ async function inicio() {
     pedir(sb.from("examenes").select("*").eq("archivado", false).order("titulo")),
     pedir(sb.from("intentos").select("*").order("inicio", { ascending: false })),
   ]);
+  const zona = el("div");
+  const simulacros = intentos.filter((i) => i.fin && examenes.some((x) => x.id === i.examen_id && x.tipo === "examen"))
+    .sort((a, b) => b.fin.localeCompare(a.fin));
+  if (!(await panel(sb, intentar, zona, simulacros, inicio))) { raiz.replaceChildren(zona); return; }
   const tarjetas = examenes.map((x) => {
     const mios = intentos.filter((i) => i.examen_id === x.id);
     const abierto = mios.find((i) => !i.fin);
@@ -39,7 +45,7 @@ async function inicio() {
   const historial = intentos.filter((i) => i.fin).map((i) => el("p", {},
     boton(`${new Date(i.fin).toLocaleDateString("es-MX")}: ${examenes.find((x) => x.id === i.examen_id)?.titulo || "Examen"}, ${i.aciertos}/${i.total}`, "sec",
       async () => resultados(await pedir(sb.rpc("finalizar_intento", { p_intento: i.id }))))));
-  raiz.replaceChildren(el("h2", { textContent: "Tus exámenes y trivias" }),
+  raiz.replaceChildren(zona, el("h2", { textContent: "Tus exámenes y trivias" }),
     ...(tarjetas.length ? tarjetas : [el("p", { textContent: "Aún no tienes exámenes asignados." })]),
     el("h2", { textContent: "Historial" }), ...historial);
 }
@@ -150,6 +156,7 @@ function resultados(r) {
   raiz.replaceChildren(
     el("div", { className: "card" }, el("h2", { textContent: `${r.aciertos} de ${r.total} aciertos` }),
       el("p", { textContent: `${pct} %. Calificación: ${(pct / 10).toFixed(1)}` })),
+    ...[distancia(r)].filter(Boolean),
     el("div", { className: "card" }, el("h2", { textContent: "Temas, del más débil al más fuerte" }),
       ...(r.desglose || []).map((d) => el("p", { className: d.porcentaje < 60 ? "debil" : "",
         textContent: `${d.materia}, ${d.tema}, ${d.subtema}: ${d.porcentaje} %` }))),
