@@ -41,7 +41,11 @@ async function mostrar() {
   $("#saludo").textContent = `Hola, ${perfil.nombre}`;
   const admin = perfil.rol === "admin";
   $("#admin").hidden = !admin;
-  $("#pronto").hidden = admin;
+  $("#pronto").hidden = true;
+  if (!admin) {
+    const alumno = await import("./alumno.js");
+    await alumno.iniciar(sb, intentar, avisar, $("#app"));
+  }
   if (admin) {
     await listar();
     const banco = await import("./banco.js");
@@ -113,7 +117,7 @@ $("#fAlumno").onsubmit = (e) => {
 
 $("#salir").onclick = (e) => intentar(e.target, async () => {
   await sb.auth.signOut();
-  await mostrar();
+  location.reload();
 });
 
 intentar(null, mostrar);
