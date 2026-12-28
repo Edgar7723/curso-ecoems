@@ -42,7 +42,11 @@ async function mostrar() {
   const admin = perfil.rol === "admin";
   $("#admin").hidden = !admin;
   $("#pronto").hidden = admin;
-  if (admin) await listar();
+  if (admin) {
+    await listar();
+    const banco = await import("./banco.js");
+    await banco.iniciar(sb, intentar, avisar, $("#admin"));
+  }
 }
 
 async function listar() {
