@@ -27,7 +27,29 @@ const mezclar = (a) => {
   return a;
 };
 const temaDe = (p) => subtemas.find((s) => s.id === p.subtema_id).tema_id;
-const banco = () => pedir(sb.from("preguntas").select("id,enunciado,subtema_id").eq("activa", true).limit(1000));
+async function banco() {
+  const filas = [];
+  for (let i = 0; ; i += 1000) {
+    const lote = await pedir(sb.from("preguntas").select("id,enunciado,subtema_id").eq("activa", true).order("id").range(i, i + 999));
+    filas.push(...lote);
+    if (lote.length < 1000) return filas;
+  }
+}
+
+// Distribución oficial del simulacro: 128 preguntas
+const ECOEMS = [["Habilidad Verbal", 16], ["Habilidad matemática", 16], ["Español", 12], ["Matemáticas", 12], ["Física", 12],
+  ["Química", 12], ["Biología", 12], ["Geografía", 12], ["Historia", 12], ["Formación cívica y ética", 12]];
+
+// Por turnos entre temas: reparto parejo y redistribución si uno se agota
+function repartir(grupos, meta) {
+  const salida = [];
+  while (salida.length < meta && grupos.some((g) => g.libres.length)) {
+    for (const g of grupos) {
+      if (salida.length < meta && g.libres.length) { salida.push(g.libres.pop()); g.n++; }
+    }
+  }
+  return salida;
+}
 
 // Inserta el examen con sus preguntas y alumnos; si algo falla, lo borra completo
 async function crear(datos, preguntas, alumnos) {
@@ -49,7 +71,7 @@ async function abrir() {
   const intentos = el("input", { type: "number", min: 1, value: 1 });
   const desde = el("input", { type: "datetime-local" }), hasta = el("input", { type: "datetime-local" });
   const azar = check(true), todos = check(true);
-  const modo = el("select", {}, opcion("auto", "Automático por temas"), opcion("manual", "Manual"));
+  const modo = el("select", {}, opcion("simulacro", "Simulacro ECOEMS (128 preguntas)"), opcion("auto", "Automático por temas de una materia"), opcion("manual", "Manual"));
   const materia = el("select", {}, ...materias.map((m) => opcion(m.id, m.nombre)));
   const cuantas = el("input", { type: "number", min: 1, value: 5 });
   const casillas = el("div"), resultados = el("div"), elegidasDiv = el("div"), resumen = el("p");
@@ -81,13 +103,7 @@ async function abrir() {
     const grupos = mezclar(marcados.filter((t) => t.c.checked)
       .map((t) => ({ ...t, libres: mezclar(todas.filter((p) => temaDe(p) === t.id)), n: 0 })));
     const meta = Number(cuantas.value);
-    elegidas = [];
-    // Por turnos: reparto parejo, sobrantes al azar y redistribución si un tema se agota
-    while (elegidas.length < meta && grupos.some((g) => g.libres.length)) {
-      for (const g of grupos) {
-        if (elegidas.length < meta && g.libres.length) { elegidas.push(g.libres.pop()); g.n++; }
-      }
-    }
+    elegidas = repartir(grupos, meta);
     pintar();
     resumen.textContent = `${elegidas.length} de ${meta}: ` + grupos.map((g) => `${g.nombre} (${g.n})`).join(", ");
   });
@@ -110,9 +126,30 @@ async function abrir() {
 
   const auto = el("div", {}, casillas, campo("Número de preguntas", cuantas), generar);
   const manual = el("div", {}, campo("Buscar en el enunciado", busqueda), buscar, resultados);
+  const armar = boton("Armar simulacro", "", async () => {
+    const todas = await banco();
+    elegidas = [];
+    const detalle = ECOEMS.map(([nombre, meta]) => {
+      const materiaId = materias.find((m) => m.nombre === nombre).id;
+      const grupos = mezclar(temas.filter((t) => t.materia_id === materiaId)
+        .map((t) => ({ libres: mezclar(todas.filter((p) => temaDe(p) === t.id)), n: 0 })));
+      const tomadas = repartir(grupos, meta);
+      elegidas.push(...tomadas);
+      return `${nombre}: ${tomadas.length} de ${meta}`;
+    });
+    pintar();
+    resumen.textContent = `Total ${elegidas.length} de 128. ${detalle.join(". ")}.`;
+  });
+  const simulacro = el("div", {}, armar);
+  const cajaMateria = campo("Materia", materia);
   modo.onchange = () => {
-    auto.hidden = modo.value !== "auto";
-    manual.hidden = !auto.hidden;
+    const v = modo.value;
+    simulacro.hidden = elegidasDiv.hidden = v !== "simulacro";
+    elegidasDiv.hidden = v === "simulacro";
+    auto.hidden = v !== "auto";
+    manual.hidden = v !== "manual";
+    cajaMateria.hidden = v === "simulacro";
+    if (v === "simulacro") { minutos.value = 180; tipo.value = "examen"; azar.checked = false; }
     elegidas = []; pintar();
   };
   const lista_alumnos = alumnos.map((a) => ({ ...a, c: check() }));
@@ -125,6 +162,7 @@ async function abrir() {
     if (!elegidas.length) throw new Error("Primero elige preguntas o revisa la distribución.");
     if (!todos.checked && !asignados.length) throw new Error("Elige al menos un alumno.");
     if (!(Number(intentos.value) >= 1)) throw new Error("Pon al menos 1 intento.");
+    if (modo.value === "simulacro" && elegidas.length < 128 && !confirm(`Solo hay ${elegidas.length} de 128. ¿Guardar así?`)) return;
     const fecha = (i) => (i.value ? new Date(i.value).toISOString() : null);
     await crear({
       titulo: titulo.value.trim(), tipo: tipo.value, minutos: Number(minutos.value) || null,
@@ -136,14 +174,13 @@ async function abrir() {
     avisar("Guardado y asignado.");
   });
 
-  manual.hidden = true;
-  temasMateria(); pintar();
+  temasMateria(); modo.onchange();
   editor.replaceChildren(el("div", { className: "card" },
     el("h2", { textContent: "Nuevo examen o trivia" }), campo("Título", titulo), campo("Tipo", tipo),
     campo("Tiempo límite en minutos (180 para simulacro completo)", minutos), campo("Intentos permitidos", intentos),
     campo("Disponible desde (opcional)", desde), campo("Disponible hasta (opcional)", hasta),
-    marca("Aleatorizar preguntas y opciones", azar), campo("Cómo armarlo", modo), campo("Materia", materia),
-    auto, manual, resumen, elegidasDiv, marca("Asignar a todos los alumnos", todos), cajaAlumnos,
+    marca("Aleatorizar preguntas y opciones", azar), campo("Cómo armarlo", modo), cajaMateria,
+    simulacro, auto, manual, resumen, elegidasDiv, marca("Asignar a todos los alumnos", todos), cajaAlumnos,
     guardar, boton("Cancelar", "sec", () => editor.replaceChildren())));
 }
 
