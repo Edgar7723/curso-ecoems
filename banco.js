@@ -1,4 +1,4 @@
-let sb, intentar, avisar, materias, temas, subtemas, lecturas, raiz, lista, editor, filtros;
+let sb, intentar, avisar, materias, temas, subtemas, lecturas, raiz, lista, editor;
 
 const el = (tag, props = {}, ...hijos) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -125,21 +125,49 @@ function abrir(p = {}) {
   editor.scrollIntoView();
 }
 
+let ruta = {}, pagina = 0, buscador;
+
+// Supabase entrega máximo 1000 filas por consulta
+async function todas() {
+  const filas = [];
+  for (let i = 0; ; i += 1000) {
+    const lote = await pedir(sb.from("preguntas").select("id,subtema_id").order("id").range(i, i + 999));
+    filas.push(...lote);
+    if (lote.length < 1000) return filas;
+  }
+}
+const ir = (nueva) => async () => { ruta = nueva; pagina = 0; buscador.value = ""; await listar(); };
+
 async function listar() {
   lecturas = await pedir(sb.from("lecturas").select("*").order("titulo"));
-  const { m, t, s, texto } = filtros;
-  let q = sb.from("preguntas").select("*, opciones(*)").limit(50);
-  if (m.value) {
-    const ids = subtemas.filter((x) => {
-      const tema = temas.find((y) => y.id === x.tema_id);
-      return tema.materia_id == m.value && (!t.value || tema.id == t.value) && (!s.value || x.id == s.value);
-    }).map((x) => x.id);
-    q = q.in("subtema_id", ids);
+  const { m, t, s } = ruta;
+  const texto = buscador.value.trim();
+  const subsDe = (tema) => subtemas.filter((x) => x.tema_id === tema.id).map((x) => x.id);
+  const dentro = s ? [s.id] : t ? subsDe(t) : m ? temas.filter((x) => x.materia_id === m.id).flatMap(subsDe) : null;
+  const migas = el("div", {}, boton("Todas las materias", "sec", ir({})),
+    ...(m ? [boton(m.nombre, "sec", ir({ m }))] : []),
+    ...(t ? [boton(t.nombre, "sec", ir({ m, t }))] : []),
+    ...(s ? [el("strong", { textContent: s.nombre })] : []));
+
+  if (!s && !texto) {
+    const preguntas = await todas();
+    const cuenta = (ids) => preguntas.filter((p) => ids.includes(p.subtema_id)).length;
+    const hijos = t ? subtemas.filter((x) => x.tema_id === t.id).map((x) => [x, { m, t, s: x }, [x.id]])
+      : m ? temas.filter((x) => x.materia_id === m.id).map((x) => [x, { m, t: x }, subsDe(x)])
+      : materias.map((x) => [x, { m: x }, temas.filter((y) => y.materia_id === x.id).flatMap(subsDe)]);
+    lista.replaceChildren(migas, ...hijos.map(([x, destino, ids]) =>
+      boton(`${x.nombre} (${cuenta(ids)})`, "sec carpeta", ir(destino))));
+    return;
   }
-  if (texto.value.trim()) q = q.ilike("enunciado", `%${texto.value.trim()}%`);
-  const datos = await pedir(q);
-  lista.replaceChildren(el("p", { textContent: datos.length === 50 ? "Se muestran 50; usa los filtros." : `${datos.length} preguntas` }),
-    ...datos.map((p) => el("article", { className: "card" },
+
+  let q = sb.from("preguntas").select("*, opciones(*)", { count: "exact" }).order("id").range(pagina * 20, pagina * 20 + 19);
+  if (dentro) q = q.in("subtema_id", dentro);
+  if (texto) q = q.ilike("enunciado", `%${texto}%`);
+  const { data, count, error } = await q;
+  if (error) throw error;
+  const pasar = (d) => async () => { pagina += d; await listar(); };
+  lista.replaceChildren(migas, el("p", { textContent: `${count} preguntas. Página ${pagina + 1} de ${Math.max(1, Math.ceil(count / 20))}` }),
+    ...data.map((p) => el("article", { className: "card" },
       el("p", { textContent: p.enunciado, className: "enunciado" }),
       boton("Editar", "", () => abrir(p)),
       boton("Duplicar", "sec", () => abrir({ ...p, id: null })),
@@ -152,20 +180,21 @@ async function listar() {
         const { error } = await sb.from("preguntas").delete().eq("id", p.id);
         if (error) throw new Error(error.code === "23503" ? "Está en un examen; mejor desactívala." : error.message);
         await listar();
-      }))));
+      }))),
+    ...(pagina > 0 ? [boton("Anterior", "sec", pasar(-1))] : []),
+    ...((pagina + 1) * 20 < count ? [boton("Siguiente", "", pasar(1))] : []));
 }
 
 export async function iniciar(cliente, ejecutar, mensaje, contenedor) {
   if (raiz) return;
   [sb, intentar, avisar] = [cliente, ejecutar, mensaje];
   [materias, temas, subtemas] = await Promise.all(["materias", "temas", "subtemas"].map((t) => pedir(sb.from(t).select("*").order("id"))));
-  const c = cascada("Todas", () => intentar(null, listar));
-  filtros = { ...c, texto: el("input", { type: "search" }) };
-  filtros.texto.onchange = () => intentar(null, listar);
+  buscador = el("input", { type: "search" });
+  buscador.onchange = () => { pagina = 0; intentar(null, listar); };
   editor = el("div"); lista = el("div");
   raiz = el("section", {}, el("h2", { textContent: "Banco de preguntas" }),
-    boton("Nueva pregunta", "ok", () => abrir()),
-    el("div", { className: "card" }, ...c.nodos, campo("Buscar en el enunciado", filtros.texto)), editor, lista);
+    boton("Nueva pregunta", "ok", () => abrir({ subtema_id: ruta.s?.id })),
+    campo("Buscar en el enunciado", buscador), editor, lista);
   contenedor.append(raiz);
   await listar();
 }
