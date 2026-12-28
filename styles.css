@@ -32,3 +32,5 @@ article button,section>.card button{margin:0 8px 8px 0}
 .lectura{max-height:45vh;overflow:auto;line-height:1.7}summary{min-height:44px;cursor:pointer}
 @media(min-width:800px){.columnas{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.lectura{max-height:75vh}}
 progress{width:100%;accent-color:var(--glow)}.debil{color:var(--bad)}.bien{color:var(--ok)}
+nav{display:flex;gap:8px;overflow-x:auto;margin:16px 0;padding:4px}nav button{flex:none}
+.carpeta{display:block;width:100%;text-align:left;margin:0 0 8px}section>div>button{margin:0 8px 8px 0}section>div>.carpeta{margin-right:0}
