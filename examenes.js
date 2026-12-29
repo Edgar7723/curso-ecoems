@@ -185,7 +185,7 @@ async function abrir() {
 }
 
 async function listar() {
-  const datos = await pedir(sb.from("examenes").select("*, examen_preguntas(pregunta_id,orden), asignaciones(alumno_id)").order("titulo"));
+  const datos = await pedir(sb.from("examenes").select("*, examen_preguntas(pregunta_id,orden), asignaciones(alumno_id)").eq("practica", false).order("titulo"));
   lista.replaceChildren(...datos.map((x) => el("article", { className: "card" },
     el("p", { textContent: `${x.titulo}: ${x.tipo}, ${x.examen_preguntas.length} preguntas${x.archivado ? " (archivado)" : ""}` }),
     boton("Duplicar", "sec", async () => {
