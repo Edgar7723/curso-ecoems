@@ -7,6 +7,7 @@ export function crear(admin) {
     "Preguntas": [porTitulo("Banco de preguntas")],
     "Exámenes": [porTitulo("Exámenes y trivias")],
     "Resultados": [porTitulo("Resultados")],
+    "Frases": [porTitulo("Frases")],
     "Escuelas": [admin.querySelector(":scope > details")],
   };
   const nav = document.createElement("nav");
