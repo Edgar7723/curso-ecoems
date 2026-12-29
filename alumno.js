@@ -1,6 +1,31 @@
 import { panel, distancia } from "./meta.js";
 
 let sb, intentar, avisar, raiz, reloj;
+let frases = [], previos = [], catalogo = [];
+
+const frase = () => frases.length && el("p", { textContent: frases[Math.floor(Math.random() * frases.length)].texto });
+
+// Compara con el intento terminado anterior del mismo tipo (examen o trivia)
+function comparacion(r) {
+  const tipo = (i) => catalogo.find((x) => x.id === i.examen_id)?.tipo;
+  const antes = previos.filter((i) => i.fin && i.id !== r.id && i.fin < r.fin && tipo(i) === tipo(r))
+    .sort((a, b) => b.fin.localeCompare(a.fin))[0];
+  if (!antes) return null;
+  const pct = (i) => (i.total ? Math.round((100 * i.aciertos) / i.total) : 0);
+  const cambio = (texto, d) => el("p", { className: d > 0 ? "bien" : d < 0 ? "debil" : "",
+    textContent: `${texto}: ${d > 0 ? "▲ subiste" : d < 0 ? "▼ bajaste" : "sin cambio,"} ${Math.abs(d)} puntos` });
+  const temas = (r.desglose || []).map((d) => {
+    const a = (antes.desglose || []).find((x) => x.materia === d.materia && x.tema === d.tema && x.subtema === d.subtema);
+    return a && cambio(`${d.materia}, ${d.subtema}`, d.porcentaje - a.porcentaje);
+  });
+  return el("div", { className: "card" }, el("h2", { textContent: "Comparado con tu intento anterior" }),
+    cambio("Global", pct(r) - pct(antes)), ...temas);
+}
+
+async function practicar(intento) {
+  const id = await pedir(sb.rpc("practicar_debiles", { p_intento: intento }));
+  await resolver(await pedir(sb.from("examenes").select("*").eq("id", id).single()));
+}
 
 const el = (tag, props = {}, ...hijos) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -30,11 +55,14 @@ async function inicio() {
     pedir(sb.from("examenes").select("*").eq("archivado", false).order("titulo")),
     pedir(sb.from("intentos").select("*").order("inicio", { ascending: false })),
   ]);
+  [previos, catalogo] = [intentos, examenes];
+  frases = await pedir(sb.from("frases").select("texto").eq("activa", true));
   const zona = el("div");
   const simulacros = intentos.filter((i) => i.fin && examenes.some((x) => x.id === i.examen_id && x.tipo === "examen"))
     .sort((a, b) => b.fin.localeCompare(a.fin));
   if (!(await panel(sb, intentar, zona, simulacros, inicio))) { raiz.replaceChildren(zona); return; }
-  const tarjetas = examenes.map((x) => {
+  const vigentes = examenes.filter((x) => !(x.practica && intentos.some((i) => i.examen_id === x.id && i.fin)));
+  const tarjetas = vigentes.map((x) => {
     const mios = intentos.filter((i) => i.examen_id === x.id);
     const abierto = mios.find((i) => !i.fin);
     return el("article", { className: "card" },
@@ -45,7 +73,7 @@ async function inicio() {
   const historial = intentos.filter((i) => i.fin).map((i) => el("p", {},
     boton(`${new Date(i.fin).toLocaleDateString("es-MX")}: ${examenes.find((x) => x.id === i.examen_id)?.titulo || "Examen"}, ${i.aciertos}/${i.total}`, "sec",
       async () => resultados(await pedir(sb.rpc("finalizar_intento", { p_intento: i.id }))))));
-  raiz.replaceChildren(zona, el("h2", { textContent: "Tus exámenes y trivias" }),
+  raiz.replaceChildren(...[frase()].filter(Boolean), zona, el("h2", { textContent: "Tus exámenes y trivias" }),
     ...(tarjetas.length ? tarjetas : [el("p", { textContent: "Aún no tienes exámenes asignados." })]),
     el("h2", { textContent: "Historial" }), ...historial);
 }
@@ -156,7 +184,8 @@ function resultados(r) {
   raiz.replaceChildren(
     el("div", { className: "card" }, el("h2", { textContent: `${r.aciertos} de ${r.total} aciertos` }),
       el("p", { textContent: `${pct} %. Calificación: ${(pct / 10).toFixed(1)}` })),
-    ...[distancia(r)].filter(Boolean),
+    ...[frase(), comparacion(r), distancia(r)].filter(Boolean),
+    ...((r.desglose || []).some((d) => d.porcentaje < 60) ? [boton("Practicar mis temas débiles", "ok", () => practicar(r.id))] : []),
     el("div", { className: "card" }, el("h2", { textContent: "Temas, del más débil al más fuerte" }),
       ...(r.desglose || []).map((d) => el("p", { className: d.porcentaje < 60 ? "debil" : "",
         textContent: `${d.materia}, ${d.tema}, ${d.subtema}: ${d.porcentaje} %` }))),
