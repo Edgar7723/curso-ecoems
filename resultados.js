@@ -80,7 +80,7 @@ export async function iniciar(sb, intentar, contenedor) {
   };
 
   const llenar = () => {
-    const lista = ver.value === "alumno" ? alumnos.map((a) => [a.id, a.nombre]) : examenes.map((x) => [x.id, x.titulo]);
+    const lista = ver.value === "alumno" ? alumnos.map((a) => [a.id, a.nombre]) : examenes.filter((x) => !x.practica).map((x) => [x.id, x.titulo]);
     const previo = cual.value;
     cual.replaceChildren(el("option", { value: "", textContent: "Elige uno" }), ...lista.map(([value, textContent]) => el("option", { value, textContent })));
     cual.value = lista.some(([v]) => v === previo) ? previo : "";
