@@ -59,6 +59,7 @@ async function mostrar() {
     const meta = await import("./meta.js");
     if (!$("#admin details")) await meta.editorEscuelas(sb, intentar, avisar, $("#admin"));
     await (await import("./resultados.js")).iniciar(sb, intentar, $("#admin"));
+    await (await import("./frases.js")).editor(sb, intentar, $("#admin"));
     (await import("./secciones.js")).crear($("#admin"));
   }
 }
